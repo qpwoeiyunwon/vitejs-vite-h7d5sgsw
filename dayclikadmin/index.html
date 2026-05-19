@@ -123,8 +123,9 @@ function getDateKey(d=new Date()){return`${d.getFullYear()}-${String(d.getMonth(
 function pickChallenge(chs,hk){let h=0;for(let c of hk)h=(h*31+c.charCodeAt(0))%chs.length;return chs[Math.abs(h)%chs.length];}
 function getDIM(y,m){return new Date(y,m+1,0).getDate();}
 function getFD(y,m){return new Date(y,m,1).getDay();}
-function saveCache(k,v){try{localStorage.setItem("dayclik_"+k,JSON.stringify(v));}catch{}}
-function loadCache(k,def){try{const v=localStorage.getItem("dayclik_"+k);return v?JSON.parse(v):def;}catch{return def;}}
+// 어드민: 캐시 없이 매번 새로 시작
+function saveCache(k,v){}
+function loadCache(k,def){return def;}
 
 // useAnchor: ref 요소 좌표 추적
 function useAnchor(ref){
@@ -308,12 +309,7 @@ function App(){
   const [calTitleModal,setCalTitleModal]=useState(null);
   const [calDetailDay,setCalDetailDay]=useState(null);
   const [calEditModal,setCalEditModal]=useState(null);
-  const [tutorialStep,setTutorialStep]=useState(()=>{
-    // 어드민: tutorialDone 무시, 단 userName/groupCode 있으면 스킵 유지
-    if(loadCache("userName",""))return -1;
-    if(loadCache("groupCode",""))return -1;
-    return 0;
-  });
+  const [tutorialStep,setTutorialStep]=useState(0); // 어드민: 항상 0에서 시작
   const [eggCount,setEggCount]=useState(0);
   const [eggOpen,setEggOpen]=useState(false);
 
@@ -599,11 +595,7 @@ function App(){
   // 메인
   return(
     <div style={{minHeight:"100vh",background:BG,color:TEXT,maxWidth:430,margin:"0 auto"}}>
-      {/* 어드민 전용: 좌상단 튜토리얼 재실행 버튼 */}
-      <button onClick={()=>{saveCache("tutorialDone",false);setTutorialStep(0);}}
-        style={{position:"fixed",top:16,left:16,zIndex:99999,background:"rgba(30,30,30,0.75)",backdropFilter:"blur(8px)",border:"none",borderRadius:20,padding:"7px 16px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
-        🔄 튜토리얼
-      </button>
+
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"52px 16px 14px",background:CARD_BG,borderBottom:`1px solid ${BORDER}`}}>
         <span style={{fontWeight:900,fontSize:24,color:"#1a1a1a",letterSpacing:3,fontFamily:JALNAN,cursor:"default",userSelect:"none"}} onClick={tapLogo}>DAYCLIK! <span style={{fontSize:11,color:"#e57373",fontWeight:700,letterSpacing:0}}>ADMIN</span></span>
         <span style={{background:L,color:AC,padding:"4px 12px",borderRadius:20,fontSize:11,fontWeight:700}}>#{groupCode}</span>
