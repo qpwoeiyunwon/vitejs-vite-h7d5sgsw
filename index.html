@@ -180,8 +180,9 @@ function Tooltip({anchor,text,sub,onNext,center=false,noTap=false}){
   );
 }
 
-// SwipeFilterRow: 무한루프 + 가운데 선택 (터치 전용, 클릭 없음)
-const ITEM_W=54,ITEM_GAP=14,ITEM_TOTAL=68;
+// SwipeFilterRow: 무한루프 + 원근감 + 실제 이미지 썸네일
+const THUMB_IMG="https://res.cloudinary.com/duahjg6jf/image/upload/v1779177358/%EC%8A%A4%ED%81%AC%EB%A6%B0%EC%83%B7_2026-05-19_%EC%98%A4%ED%9B%84_4.47.29_p2nhzn.png";
+const ITEM_W=60,ITEM_GAP=10,ITEM_TOTAL=70;
 
 function SwipeFilterRow({filters,filterIdx,setFilterIdx,filterRowRef}){
   const n=filters.length;
@@ -191,6 +192,7 @@ function SwipeFilterRow({filters,filterIdx,setFilterIdx,filterRowRef}){
   const startOff=useRef(null);
   const curOff=useRef((n+filterIdx)*ITEM_TOTAL);
   const contRef=useRef();
+  const [contW,setContW]=useState(300);
 
   function toIdx(off){const raw=Math.round(off/ITEM_TOTAL);return((raw%n)+n)%n;}
   function cw(){return contRef.current?contRef.current.offsetWidth:300;}
@@ -210,24 +212,49 @@ function SwipeFilterRow({filters,filterIdx,setFilterIdx,filterRowRef}){
     curOff.current=snapped;setSnapping(true);setOffset(snapped);setFilterIdx(toIdx(snapped));
   }
 
+  useEffect(()=>{
+    if(contRef.current)setContW(contRef.current.offsetWidth);
+  },[]);
+
   const quintupled=[...filters,...filters,...filters,...filters,...filters];
+  const centerX=contW/2; // 화면 중앙 x
 
   return(
     <div ref={el=>{contRef.current=el;if(filterRowRef)filterRowRef.current=el;}}
       onTouchStart={e=>dragStart(e.touches[0].clientX)}
       onTouchMove={e=>{e.preventDefault();dragMove(e.touches[0].clientX);}}
       onTouchEnd={dragEnd}
-      style={{position:"relative",overflow:"hidden",padding:"14px 0 8px",height:92,userSelect:"none",touchAction:"pan-y"}}>
-      <div style={{position:"absolute",top:10,left:"50%",transform:"translateX(-50%)",width:ITEM_W+8,height:ITEM_W+8,borderRadius:14,border:"2.5px solid #fff",pointerEvents:"none",zIndex:2,boxShadow:"0 0 0 1px rgba(255,255,255,0.2)"}}/>
-      <div style={{position:"absolute",top:14,left:0,display:"flex",gap:ITEM_GAP,transform:`translateX(${tx(offset)}px)`,transition:snapping?"transform 0.15s ease":"none",willChange:"transform"}}>
+      style={{position:"relative",overflow:"hidden",padding:"10px 0 6px",height:100,userSelect:"none",touchAction:"pan-y"}}>
+      {/* 가운데 선택 박스 */}
+      <div style={{position:"absolute",top:8,left:"50%",transform:"translateX(-50%)",width:ITEM_W+8,height:ITEM_W+8,borderRadius:14,border:"2.5px solid #fff",pointerEvents:"none",zIndex:3,boxShadow:"0 0 0 1px rgba(255,255,255,0.25)"}}/>
+      {/* 트랙 */}
+      <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,display:"flex",alignItems:"center",pointerEvents:"none"}}>
         {quintupled.map((f,i)=>{
-          const ri=i%n,cur=ri===filterIdx;
+          const ri=i%n;
+          // 이 아이템의 화면상 중심 x
+          const itemCenterX=tx(offset)+i*ITEM_TOTAL+ITEM_W/2;
+          const dist=Math.abs(itemCenterX-centerX);
+          const maxDist=centerX+ITEM_TOTAL;
+          // 중앙에서 멀수록 작아짐: scale 0.55~1.0
+          const scale=Math.max(0.55,1-dist/maxDist*0.65);
+          const opacity=Math.max(0.3,1-dist/maxDist*0.85);
+          const absLeft=tx(offset)+i*ITEM_TOTAL;
           return(
-            <div key={i} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flexShrink:0,width:ITEM_W}}>
-              <div style={{width:ITEM_W,height:ITEM_W,borderRadius:12,overflow:"hidden",opacity:cur?1:0.45,transition:"opacity 0.12s"}}>
-                <div style={{width:"100%",height:"100%",background:"linear-gradient(135deg,#5a8,#38c,#f84)",filter:f.css(80)}}/>
+            <div key={i} style={{
+              position:"absolute",
+              left:absLeft,
+              width:ITEM_W,
+              display:"flex",flexDirection:"column",alignItems:"center",gap:5,
+              transform:`scale(${scale})`,
+              transformOrigin:"center center",
+              opacity,
+              transition:snapping?"transform 0.15s ease, opacity 0.15s ease":"none",
+            }}>
+              <div style={{width:ITEM_W,height:ITEM_W,borderRadius:12,overflow:"hidden",flexShrink:0}}>
+                <img src={THUMB_IMG} alt={f.name}
+                  style={{width:"100%",height:"100%",objectFit:"cover",filter:f.css(80),display:"block"}}/>
               </div>
-              <span style={{color:cur?"#fff":"#666",fontSize:10,fontWeight:cur?700:400,whiteSpace:"nowrap"}}>{f.name}</span>
+              <span style={{color:ri===filterIdx?"#fff":"#aaa",fontSize:9,fontWeight:ri===filterIdx?700:400,whiteSpace:"nowrap"}}>{f.name}</span>
             </div>
           );
         })}
@@ -282,10 +309,12 @@ function App(){
   const [calDetailDay,setCalDetailDay]=useState(null);
   const [calEditModal,setCalEditModal]=useState(null);
   const [tutorialStep,setTutorialStep]=useState(()=>{
-    // 이미 그룹에 참여했거나 닉네임이 있는 기존 유저는 튜토리얼 스킵
+    // 기존 유저(userName or groupCode 있음) → 튜토리얼 스킵
+    if(loadCache("userName",""))return -1;
+    if(loadCache("groupCode",""))return -1;
+    // 이전에 튜토리얼 봤거나 중간 이탈한 경우 → 스킵
     if(loadCache("tutorialDone",false))return -1;
-    if(loadCache("joined",false)&&loadCache("userName",""))return -1;
-    return 0;
+    return 0; // 완전 신규 유저만
   });
   const [eggCount,setEggCount]=useState(0);
   const [eggOpen,setEggOpen]=useState(false);
@@ -304,7 +333,10 @@ function App(){
   const feedPhotoAnchor=useAnchor(feedPhotoRef),commentAreaAnchor=useAnchor(commentAreaRef);
   const calGridAnchor=useAnchor(calGridRef),todayCellAnchor=useAnchor(todayCellRef),plusBtnAnchor=useAnchor(plusBtnRef),settingsListAnchor=useAnchor(settingsListRef),calBackAnchor=useAnchor(calBackRef);
 
-  const goStep=n=>setTutorialStep(n);
+  const goStep=n=>{
+    if(n===-1)saveCache("tutorialDone",true);
+    setTutorialStep(n);
+  };
   const today=getDateKey();
   const AC=accent,TC=getTextColor(accent),L=lighten(accent,0.18),PS=pastel(accent);
   const cur=pickChallenge(challenges,hourKey);
@@ -358,8 +390,8 @@ function App(){
   const hasPhoto=todayPhotos.some(p=>p.hourKey===hourKey&&p.user===userName);
 
   function handleStartName(){if(!nameInput.trim())return;setUserName(nameInput.trim());goStep(1);}
-  function handleNewGroup(){setGroupCode(genCode());setJoined(true);goStep(3);}
-  function handleJoinGroup(){if(!inputCode.trim())return;setGroupCode(inputCode.trim());setJoined(true);goStep(3);}
+  function handleNewGroup(){setGroupCode(genCode());setJoined(true);saveCache("tutorialDone",true);goStep(3);}
+  function handleJoinGroup(){if(!inputCode.trim())return;setGroupCode(inputCode.trim());setJoined(true);saveCache("tutorialDone",true);goStep(3);}
   function handleOpenCamera(){setTimeLeft(60);setExpired(false);setStarted(true);openCamera(facingMode);goStep(7);}
   function handleCloseCamera(){stopCamera();setUploading(false);setStarted(false);goStep(10);}
   function handleOpenCalDetail(dk){setCalDetailDay(dk);goStep(15);}
