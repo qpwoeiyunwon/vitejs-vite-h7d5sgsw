@@ -510,7 +510,7 @@ function App(){
           filterRowRef={filterRowRef}/>
         <div ref={intensityRowRef} style={{padding:"4px 20px 8px",display:"flex",alignItems:"center",gap:12}}>
           <span style={{color:"#aaa",fontSize:12,whiteSpace:"nowrap"}}>강도</span>
-          <input type="range" min={0} max={100} value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))}
+          <input type="range" min={0} max={100} value={filterIntensity} onChange={e=>{setFilterIntensity(Number(e.target.value));if(tutorialStep===8)goStep(9);}}
             style={{flex:1,background:`linear-gradient(to right,#fff ${filterIntensity}%,rgba(255,255,255,0.3) ${filterIntensity}%)`,borderRadius:1,accentColor:"#fff"}}/>
           <span style={{color:"#fff",fontSize:12,width:24,textAlign:"right"}}>{filterIntensity}</span>
         </div>
