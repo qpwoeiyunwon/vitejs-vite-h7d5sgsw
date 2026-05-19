@@ -526,8 +526,8 @@ function App(){
         </div>
       </div>
       {tutorialStep===7&&<Tooltip anchor={filterRowAnchor} text={TUTORIAL[7].text} onNext={()=>{}} noTap={true}/>}
-      {tutorialStep===8&&<Tooltip anchor={intensityRowAnchor} text={TUTORIAL[8].text} onNext={()=>goStep(9)}/>}
-      {tutorialStep===9&&<Tooltip anchor={shutterAnchor} text={TUTORIAL[9].text} sub={TUTORIAL[9].sub} onNext={()=>{}}/>}
+      {tutorialStep===8&&<Tooltip anchor={intensityRowAnchor} text={TUTORIAL[8].text} onNext={()=>goStep(9)} noTap={true}/>}
+      {tutorialStep===9&&<Tooltip anchor={shutterAnchor} text={TUTORIAL[9].text} sub={TUTORIAL[9].sub} onNext={()=>goStep(10)} noTap={true}/>}
     </div>
   );
 
