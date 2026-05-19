@@ -281,7 +281,12 @@ function App(){
   const [calTitleModal,setCalTitleModal]=useState(null);
   const [calDetailDay,setCalDetailDay]=useState(null);
   const [calEditModal,setCalEditModal]=useState(null);
-  const [tutorialStep,setTutorialStep]=useState(()=>loadCache("tutorialDone",false)?-1:0);
+  const [tutorialStep,setTutorialStep]=useState(()=>{
+    // 이미 그룹에 참여했거나 닉네임이 있는 기존 유저는 튜토리얼 스킵
+    if(loadCache("tutorialDone",false))return -1;
+    if(loadCache("joined",false)&&loadCache("userName",""))return -1;
+    return 0;
+  });
   const [eggCount,setEggCount]=useState(0);
   const [eggOpen,setEggOpen]=useState(false);
 
@@ -378,11 +383,18 @@ function App(){
   async function capturePhoto(){
     const video=videoRef.current,canvas=canvasRef.current;
     if(!video||!canvas)return;
-    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    const W=video.videoWidth,H=video.videoHeight;
+    canvas.width=W;canvas.height=H;
     const ctx=canvas.getContext("2d");
-    if(facingMode==="user"){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
-    ctx.filter=FILTERS[filterIdx].css(filterIntensity);
-    ctx.drawImage(video,0,0);
+    // 전면 카메라 좌우 반전
+    if(facingMode==="user"){ctx.translate(W,0);ctx.scale(-1,1);}
+    // 필터: canvas filter API (대부분 모바일 지원)
+    const filterStr=FILTERS[filterIdx].css(filterIntensity);
+    if(filterStr&&filterStr!=="none"){ctx.filter=filterStr;}
+    ctx.drawImage(video,0,0,W,H);
+    ctx.filter="none";
+    // 전면카메라 반전 리셋
+    if(facingMode==="user"){ctx.setTransform(1,0,0,1,0,0);}
     const dataUrl=canvas.toDataURL("image/jpeg",0.85);
     stopCamera();setUploading(true);
     try{
