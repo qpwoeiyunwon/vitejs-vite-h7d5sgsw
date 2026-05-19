@@ -15,8 +15,9 @@
     body{background:#f4f5f7;font-family:'Apple SD Gothic Neo','AppleSDGothicNeo',sans-serif;}
     input,button{font-family:inherit;min-width:0;}
     ::-webkit-scrollbar{display:none;}
-    input[type=range]{-webkit-appearance:none;appearance:none;height:2px;border-radius:2px;outline:none;cursor:pointer;}
+    input[type=range]{-webkit-appearance:none;appearance:none;height:1px;border-radius:1px;outline:none;cursor:pointer;}
     input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;cursor:pointer;}
+    @keyframes popupBob{0%{transform:translateY(0px);}50%{transform:translateY(-6px);}100%{transform:translateY(0px);}}
   </style>
 </head>
 <body>
@@ -66,20 +67,42 @@ const PRESET_COLORS=[
 ];
 
 const FILTERS=[
-  {name:"없음",css:(i)=>"none"},
-  {name:"흑백",css:(i)=>`grayscale(${i}%)`},
+  {name:"없음",  css:(i)=>"none"},
+  {name:"흑백",  css:(i)=>`grayscale(${i}%)`},
   {name:"빈티지",css:(i)=>`sepia(${i*0.6}%) contrast(${1+i*0.001})`},
-  {name:"선명",css:(i)=>`saturate(${100+i*0.8}%) contrast(${1+i*0.001})`},
-  {name:"밝게",css:(i)=>`brightness(${1+i*0.003})`},
+  {name:"선명",  css:(i)=>`saturate(${100+i*0.8}%) contrast(${1+i*0.001})`},
+  {name:"밝게",  css:(i)=>`brightness(${1+i*0.003})`},
   {name:"어둡게",css:(i)=>`brightness(${1-i*0.003})`},
   {name:"차갑게",css:(i)=>`hue-rotate(${i*1.8}deg)`},
   {name:"따뜻하게",css:(i)=>`sepia(${i*0.3}%)`},
 ];
 
+const TUTORIAL_15_5={text:"뒤로 버튼을 눌러 캘린더로 돌아가세요!"};
+const TUTORIAL=[
+  {text:"자신만의 닉네임을 설정해주세요!"},
+  {text:"새 그룹을 만들 수 있어요!",sub:"그룹 코드를 친구에게 공유하면 함께 챌린지를 즐길 수 있어요."},
+  {text:"친구에게 받은 코드로 참여할 수 있어요!",sub:"같은 코드로 접속한 친구들과 사진을 공유해요."},
+  {text:"Challenge — 매시간 새로운 사진 챌린지에 참여해요!"},
+  {text:"Calendar — 지금까지 찍은 사진을 날짜별로 돌아볼 수 있어요!"},
+  {text:"Settings — 프로필, 테마, 챌린지를 내 맘대로 설정할 수 있어요!"},
+  {text:"챌린지 시작하기 버튼을 눌러 참여해보세요!",sub:"★ 한번 시작하면 다시 찍을 수 없어요\n★ 제한시간은 단 60초!\n★ 기회는 단 한 번!"},
+  {text:"좌우로 스와이프해서 필터를 바꿔보세요!"},
+  {text:"슬라이더로 필터 강도를 조절할 수 있어요!"},
+  {text:"셔터 버튼을 눌러 사진을 촬영해주세요.",sub:"챌린지를 찍어보아요!"},
+  {text:"촬영한 사진이 그룹원들과 실시간으로 공유돼요!"},
+  {text:"사진 아래에 댓글을 달 수 있어요!",sub:"서로의 챌린지에 반응해보세요."},
+  {text:"Calendar 탭을 눌러보세요!"},
+  {text:"날짜별로 찍은 사진이 캘린더에 기록돼요!"},
+  {text:"오늘 날짜를 클릭해서 챌린지를 확인해보세요!"},
+  {text:"+ 버튼으로 이날의 제목을 추가할 수 있어요!"},
+  {text:"Settings 탭을 눌러보세요!"},
+  {text:"프로필, 친구 목록, 챌린지, 테마 색상을 설정할 수 있어요!"},
+  {text:"🌟 당신의 챌린지가 가득해지길!",center:true},
+];
+
 const MAIN_TABS=["Challenge","Calendar","Settings"];
 const CAL_DAYS=["SUN","MON","TUE","WED","THU","FRI","SAT"];
 const JALNAN="'여기어때 잘난체','Apple SD Gothic Neo',sans-serif";
-const FONT="'Apple SD Gothic Neo','AppleSDGothicNeo',sans-serif";
 const BG="#f4f5f7",CARD_BG="#fff",BORDER="#e0e0e0",TEXT="#1a1a1a",SUB="#888";
 
 function getTextColor(hex){
@@ -102,6 +125,116 @@ function getDIM(y,m){return new Date(y,m+1,0).getDate();}
 function getFD(y,m){return new Date(y,m,1).getDay();}
 function saveCache(k,v){try{localStorage.setItem("dayclik_"+k,JSON.stringify(v));}catch{}}
 function loadCache(k,def){try{const v=localStorage.getItem("dayclik_"+k);return v?JSON.parse(v):def;}catch{return def;}}
+
+// useAnchor: ref 요소 좌표 추적
+function useAnchor(ref){
+  const [anchor,setAnchor]=useState(null);
+  const rafRef=useRef(null);
+  const calc=useRef(()=>{
+    if(!ref?.current)return;
+    const r=ref.current.getBoundingClientRect();
+    setAnchor({x:r.left+r.width/2,y:r.bottom,top:r.top,left:r.left,width:r.width,right:r.right});
+  });
+  useEffect(()=>{
+    rafRef.current=requestAnimationFrame(()=>calc.current());
+    window.addEventListener("resize",calc.current);
+    window.addEventListener("scroll",calc.current,true);
+    return()=>{cancelAnimationFrame(rafRef.current);window.removeEventListener("resize",calc.current);window.removeEventListener("scroll",calc.current,true);};
+  },[]);
+  useEffect(()=>{rafRef.current=requestAnimationFrame(()=>calc.current());});
+  return anchor;
+}
+
+// Tooltip: 앵커 기준 말풍선 (Dot/이전버튼 제거)
+const BUBBLE_BG="rgba(244,245,247,0.97)";
+const TAIL_SIZE=13;
+
+function Tooltip({anchor,text,sub,onNext,center=false,noTap=false}){
+  const boxRef=useRef();
+  const [,fu]=useState(0);
+  useEffect(()=>{fu(n=>n+1);},[text]);
+  if(!anchor&&!center)return null;
+  const winW=window.innerWidth,winH=window.innerHeight;
+  const BOX_W=Math.min(winW-32,310);
+  let boxLeft=anchor?anchor.x-BOX_W/2:winW/2-BOX_W/2;
+  boxLeft=Math.max(16,Math.min(boxLeft,winW-BOX_W-16));
+  const putBelow=anchor?anchor.top<winH*0.5:false;
+  const GAP=14;
+  const boxTop=center?winH*0.45-60:putBelow?(anchor.y+GAP):undefined;
+  const boxBottom=(!center&&!putBelow&&anchor)?(winH-anchor.top+GAP):undefined;
+  const tailX=anchor?Math.max(18,Math.min(anchor.x-boxLeft-TAIL_SIZE,BOX_W-18-TAIL_SIZE*2)):BOX_W/2-TAIL_SIZE;
+  const bs={position:"fixed",zIndex:9999,background:BUBBLE_BG,backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)",borderRadius:18,padding:"15px 18px",width:BOX_W,boxShadow:"0 6px 28px rgba(0,0,0,0.16)",fontSize:14,fontWeight:600,color:"#1a1a1a",lineHeight:1.65,left:center?winW/2-BOX_W/2:boxLeft,cursor:noTap?"default":"pointer",...(boxTop!==undefined?{top:boxTop}:{}),...(boxBottom!==undefined?{bottom:boxBottom}:{})};
+  const tailUp={position:"absolute",top:-TAIL_SIZE,left:tailX,width:0,height:0,borderLeft:`${TAIL_SIZE}px solid transparent`,borderRight:`${TAIL_SIZE}px solid transparent`,borderBottom:`${TAIL_SIZE}px solid ${BUBBLE_BG}`};
+  const tailDown={position:"absolute",bottom:-TAIL_SIZE,left:tailX,width:0,height:0,borderLeft:`${TAIL_SIZE}px solid transparent`,borderRight:`${TAIL_SIZE}px solid transparent`,borderTop:`${TAIL_SIZE}px solid ${BUBBLE_BG}`};
+  return(
+    <>
+      <div style={{position:"fixed",inset:0,zIndex:9998,background:"rgba(0,0,0,0.25)",cursor:noTap?"default":"pointer",pointerEvents:noTap?"none":"auto"}} onClick={noTap?undefined:onNext}/>
+      <div ref={boxRef} style={bs} onClick={noTap?undefined:onNext}>
+        {!center&&(putBelow?<div style={tailUp}/>:<div style={tailDown}/>)}
+        <div>{text}</div>
+        {sub&&<div style={{marginTop:8,fontSize:12,color:"#555",fontWeight:400,whiteSpace:"pre-line"}}>{sub}</div>}
+        {!noTap&&<div style={{marginTop:8,fontSize:11,color:"#aaa",fontWeight:500}}>탭하여 계속 →</div>}
+        {noTap&&<div style={{marginTop:8,fontSize:11,color:"#aaa",fontWeight:500}}>스와이프해서 필터를 바꿔보세요 →</div>}
+      </div>
+    </>
+  );
+}
+
+// SwipeFilterRow: 무한루프 + 가운데 선택 (터치 전용, 클릭 없음)
+const ITEM_W=54,ITEM_GAP=14,ITEM_TOTAL=68;
+
+function SwipeFilterRow({filters,filterIdx,setFilterIdx,filterRowRef}){
+  const n=filters.length;
+  const [offset,setOffset]=useState((n+filterIdx)*ITEM_TOTAL);
+  const [snapping,setSnapping]=useState(false);
+  const startX=useRef(null);
+  const startOff=useRef(null);
+  const curOff=useRef((n+filterIdx)*ITEM_TOTAL);
+  const contRef=useRef();
+
+  function toIdx(off){const raw=Math.round(off/ITEM_TOTAL);return((raw%n)+n)%n;}
+  function cw(){return contRef.current?contRef.current.offsetWidth:300;}
+  function tx(off){return -off+cw()/2-ITEM_W/2;}
+
+  function dragStart(x){startX.current=x;startOff.current=curOff.current;setSnapping(false);}
+  function dragMove(x){
+    if(startX.current===null)return;
+    const newOff=startOff.current+(startX.current-x);
+    curOff.current=newOff;setOffset(newOff);
+    const idx=toIdx(newOff);if(idx!==filterIdx)setFilterIdx(idx);
+  }
+  function dragEnd(){
+    if(startX.current===null)return;
+    startX.current=null;
+    const snapped=Math.round(curOff.current/ITEM_TOTAL)*ITEM_TOTAL;
+    curOff.current=snapped;setSnapping(true);setOffset(snapped);setFilterIdx(toIdx(snapped));
+  }
+
+  const quintupled=[...filters,...filters,...filters,...filters,...filters];
+
+  return(
+    <div ref={el=>{contRef.current=el;if(filterRowRef)filterRowRef.current=el;}}
+      onTouchStart={e=>dragStart(e.touches[0].clientX)}
+      onTouchMove={e=>{e.preventDefault();dragMove(e.touches[0].clientX);}}
+      onTouchEnd={dragEnd}
+      style={{position:"relative",overflow:"hidden",padding:"14px 0 8px",height:92,userSelect:"none",touchAction:"pan-y"}}>
+      <div style={{position:"absolute",top:10,left:"50%",transform:"translateX(-50%)",width:ITEM_W+8,height:ITEM_W+8,borderRadius:14,border:"2.5px solid #fff",pointerEvents:"none",zIndex:2,boxShadow:"0 0 0 1px rgba(255,255,255,0.2)"}}/>
+      <div style={{position:"absolute",top:14,left:0,display:"flex",gap:ITEM_GAP,transform:`translateX(${tx(offset)}px)`,transition:snapping?"transform 0.15s ease":"none",willChange:"transform"}}>
+        {quintupled.map((f,i)=>{
+          const ri=i%n,cur=ri===filterIdx;
+          return(
+            <div key={i} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flexShrink:0,width:ITEM_W}}>
+              <div style={{width:ITEM_W,height:ITEM_W,borderRadius:12,overflow:"hidden",opacity:cur?1:0.45,transition:"opacity 0.12s"}}>
+                <div style={{width:"100%",height:"100%",background:"linear-gradient(135deg,#5a8,#38c,#f84)",filter:f.css(80)}}/>
+              </div>
+              <span style={{color:cur?"#fff":"#666",fontSize:10,fontWeight:cur?700:400,whiteSpace:"nowrap"}}>{f.name}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function CommentRow({value,onChange,onSend}){
   return(
@@ -148,8 +281,25 @@ function App(){
   const [calTitleModal,setCalTitleModal]=useState(null);
   const [calDetailDay,setCalDetailDay]=useState(null);
   const [calEditModal,setCalEditModal]=useState(null);
+  const [tutorialStep,setTutorialStep]=useState(()=>loadCache("tutorialDone",false)?-1:0);
+  const [eggCount,setEggCount]=useState(0);
+  const [eggOpen,setEggOpen]=useState(false);
 
-  const videoRef=useRef(),canvasRef=useRef(),streamRef=useRef(),timerRef=useRef(),profileFileRef=useRef();
+  const videoRef=useRef(null),canvasRef=useRef(null),streamRef=useRef(null),timerRef=useRef(null);
+  const profileFileRef=useRef(null),eggTimer=useRef(null),calBackRef=useRef(null);
+  const nameInputRef=useRef(),newGroupRef=useRef(),joinBtnRef=useRef();
+  const tabChallengeRef=useRef(),tabCalendarRef=useRef(),tabSettingsRef=useRef();
+  const startBtnRef=useRef(),filterRowRef=useRef(),intensityRowRef=useRef(),shutterRef=useRef();
+  const feedPhotoRef=useRef(),commentAreaRef=useRef();
+  const calGridRef=useRef(),todayCellRef=useRef(),plusBtnRef=useRef(),settingsListRef=useRef();
+
+  const nameInputAnchor=useAnchor(nameInputRef),newGroupAnchor=useAnchor(newGroupRef),joinBtnAnchor=useAnchor(joinBtnRef);
+  const tabChallengeAnchor=useAnchor(tabChallengeRef),tabCalendarAnchor=useAnchor(tabCalendarRef),tabSettingsAnchor=useAnchor(tabSettingsRef);
+  const startBtnAnchor=useAnchor(startBtnRef),filterRowAnchor=useAnchor(filterRowRef),intensityRowAnchor=useAnchor(intensityRowRef),shutterAnchor=useAnchor(shutterRef);
+  const feedPhotoAnchor=useAnchor(feedPhotoRef),commentAreaAnchor=useAnchor(commentAreaRef);
+  const calGridAnchor=useAnchor(calGridRef),todayCellAnchor=useAnchor(todayCellRef),plusBtnAnchor=useAnchor(plusBtnRef),settingsListAnchor=useAnchor(settingsListRef),calBackAnchor=useAnchor(calBackRef);
+
+  const goStep=n=>setTutorialStep(n);
   const today=getDateKey();
   const AC=accent,TC=getTextColor(accent),L=lighten(accent,0.18),PS=pastel(accent);
   const cur=pickChallenge(challenges,hourKey);
@@ -163,52 +313,51 @@ function App(){
 
   useEffect(()=>{
     if(!groupCode||!joined)return;
-    return db.collection("groups").doc(groupCode).collection("photos")
-      .orderBy("ts","desc")
+    return db.collection("groups").doc(groupCode).collection("photos").orderBy("ts","desc")
       .onSnapshot(snap=>setFsPhotos(snap.docs.map(d=>({id:d.id,...d.data()}))));
   },[groupCode,joined]);
-
   useEffect(()=>{
     if(!groupCode||!joined)return;
     return db.collection("groups").doc(groupCode).collection("members")
       .onSnapshot(snap=>setMembers(snap.docs.map(d=>({id:d.id,...d.data()}))));
   },[groupCode,joined]);
-
   useEffect(()=>{
     if(!groupCode||!joined)return;
     return db.collection("groups").doc(groupCode).collection("calTitles")
       .onSnapshot(snap=>{const t={};snap.docs.forEach(d=>t[d.id]=d.data().title);setCalTitles(t);});
   },[groupCode,joined]);
-
   useEffect(()=>{
     if(!groupCode||!joined)return;
     return db.collection("groups").doc(groupCode).collection("settings").doc("challenges")
       .onSnapshot(snap=>{if(snap.exists){const d=snap.data().list;if(d&&d.length>0)setChallenges(d);}});
   },[groupCode,joined]);
-
   useEffect(()=>{
     if(!groupCode||!joined||!userName)return;
     db.collection("groups").doc(groupCode).collection("members").doc(userName).set({
       name:userName,profileImg:profileImg||"",updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     },{merge:true});
   },[groupCode,joined,userName,profileImg]);
-
   useEffect(()=>{
     const iv=setInterval(()=>{const nk=getHourKey();if(nk!==hourKey){setHourKey(nk);setStarted(false);setExpired(false);setTimeLeft(60);}},5000);
     return()=>clearInterval(iv);
   },[hourKey]);
-
   useEffect(()=>{
     if(!cameraActive)return;
     if(timeLeft<=0){stopCamera();setExpired(true);setStarted(false);return;}
     timerRef.current=setTimeout(()=>setTimeLeft(t=>t-1),1000);
     return()=>clearTimeout(timerRef.current);
   },[cameraActive,timeLeft]);
-
   useEffect(()=>()=>stopCamera(),[]);
 
   const todayPhotos=fsPhotos.filter(p=>p.dateKey===today);
   const hasPhoto=todayPhotos.some(p=>p.hourKey===hourKey&&p.user===userName);
+
+  function handleStartName(){if(!nameInput.trim())return;setUserName(nameInput.trim());goStep(1);}
+  function handleNewGroup(){setGroupCode(genCode());setJoined(true);goStep(3);}
+  function handleJoinGroup(){if(!inputCode.trim())return;setGroupCode(inputCode.trim());setJoined(true);goStep(3);}
+  function handleOpenCamera(){setTimeLeft(60);setExpired(false);setStarted(true);openCamera(facingMode);goStep(7);}
+  function handleCloseCamera(){stopCamera();setUploading(false);setStarted(false);goStep(10);}
+  function handleOpenCalDetail(dk){setCalDetailDay(dk);goStep(15);}
 
   async function openCamera(facing="environment"){
     try{
@@ -218,18 +367,14 @@ function App(){
       setTimeout(()=>{if(videoRef.current){videoRef.current.srcObject=stream;videoRef.current.play();}},80);
     }catch{alert("카메라 접근 권한이 필요합니다.");setStarted(false);}
   }
-
   function stopCamera(){
     if(streamRef.current){streamRef.current.getTracks().forEach(t=>t.stop());streamRef.current=null;}
     setCameraActive(false);
   }
-
   async function switchCamera(){
     const next=facingMode==="environment"?"user":"environment";
-    setFacingMode(next);
-    await openCamera(next);
+    setFacingMode(next);await openCamera(next);
   }
-
   async function capturePhoto(){
     const video=videoRef.current,canvas=canvasRef.current;
     if(!video||!canvas)return;
@@ -248,9 +393,8 @@ function App(){
         ts:firebase.firestore.FieldValue.serverTimestamp()
       });
     }catch(e){alert("업로드 실패: "+e.message);}
-    setUploading(false);setStarted(false);setExpired(false);
+    setUploading(false);setStarted(false);setExpired(false);goStep(10);
   }
-
   async function addComment(photoId,text){
     if(!text.trim())return;
     await db.collection("groups").doc(groupCode).collection("photos").doc(photoId).update({
@@ -258,17 +402,14 @@ function App(){
     });
     setCommentInputs(p=>({...p,[photoId]:""}));
   }
-
   async function saveCalTitle(dk,title){
     await db.collection("groups").doc(groupCode).collection("calTitles").doc(dk).set({title});
     setCalTitles(p=>({...p,[dk]:title}));
   }
-
   async function saveChallenges(list){
     setChallenges(list);
     await db.collection("groups").doc(groupCode).collection("settings").doc("challenges").set({list});
   }
-
   async function generateAi(){
     if(!newChallenge.trim()){alert("주제를 먼저 입력해주세요.");return;}
     setAiLoading(true);
@@ -279,44 +420,52 @@ function App(){
     }catch(e){alert("생성 실패: "+e.message);}
     setAiLoading(false);
   }
-
   function share(code){
     const msg=`DAYCLIK! 그룹 코드: ${code}`;
     navigator.clipboard?.writeText(msg).catch(()=>{});
     alert(`클립보드에 복사됐어요:\n${msg}`);
+  }
+  function tapLogo(){
+    clearTimeout(eggTimer.current);
+    const next=eggCount+1;
+    if(next>=5){setEggOpen(true);setEggCount(0);}
+    else{setEggCount(next);eggTimer.current=setTimeout(()=>setEggCount(0),2000);}
   }
 
   const INP={width:"100%",padding:"11px 15px",borderRadius:13,border:`1.5px solid ${BORDER}`,background:"#f9f9f9",color:TEXT,fontSize:14,marginBottom:10,boxSizing:"border-box",outline:"none"};
   const BTN=(bg,col)=>({width:"100%",padding:"13px",borderRadius:14,border:"none",background:bg,color:col||getTextColor(bg),fontWeight:700,fontSize:15,cursor:"pointer"});
 
   // 닉네임
-  if(!userName) return(
+  if(!userName)return(
     <div style={{minHeight:"100vh",background:BG,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 20px"}}>
       <div style={{background:CARD_BG,borderRadius:28,padding:"36px 28px",width:"100%",maxWidth:340,textAlign:"center",boxShadow:"0 8px 32px rgba(0,0,0,0.08)"}}>
         <div style={{fontWeight:900,fontSize:32,color:"#1a1a1a",letterSpacing:3,marginBottom:6,fontFamily:JALNAN}}>DAYCLIK!</div>
         <div style={{color:SUB,fontSize:13,marginBottom:24}}>매시간 새로운 사진 미션</div>
-        <input style={INP} placeholder="닉네임 입력" value={nameInput} onChange={e=>setNameInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&nameInput.trim()&&setUserName(nameInput.trim())}/>
-        <button style={{...BTN("#1a1a1a","#fff")}} onClick={()=>nameInput.trim()&&setUserName(nameInput.trim())}>시작하기</button>
+        <input ref={nameInputRef} style={INP} placeholder="닉네임 입력" value={nameInput} onChange={e=>setNameInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleStartName()}/>
+        <button style={{...BTN("#1a1a1a","#fff")}} onClick={handleStartName}>시작하기</button>
       </div>
+      {tutorialStep===0&&<Tooltip anchor={nameInputAnchor} text={TUTORIAL[0].text} onNext={()=>goStep(1)}/>}
     </div>
   );
 
   // 그룹
-  if(!joined) return(
+  if(!joined)return(
     <div style={{minHeight:"100vh",background:BG,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 20px"}}>
       <div style={{background:CARD_BG,borderRadius:28,padding:"36px 28px",width:"100%",maxWidth:340,textAlign:"center",boxShadow:"0 8px 32px rgba(0,0,0,0.08)"}}>
         <div style={{fontWeight:900,fontSize:28,color:"#1a1a1a",letterSpacing:3,marginBottom:4,fontFamily:JALNAN}}>DAYCLIK!</div>
         <div style={{color:SUB,fontSize:13,marginBottom:24}}>코드로 친구와 함께해요</div>
-        <button style={{...BTN("#1a1a1a","#fff"),marginBottom:10}} onClick={()=>{setGroupCode(genCode());setJoined(true);}}>새 그룹 만들기</button>
+        <button ref={newGroupRef} style={{...BTN("#1a1a1a","#fff"),marginBottom:10}} onClick={handleNewGroup}>새 그룹 만들기</button>
         <div style={{color:"#ccc",fontSize:12,margin:"4px 0 10px"}}>또는</div>
         <input style={INP} placeholder="그룹 코드 입력" value={inputCode} onChange={e=>setInputCode(e.target.value.toUpperCase())}/>
-        <button style={BTN("#555","#fff")} onClick={()=>{if(inputCode.trim()){setGroupCode(inputCode.trim());setJoined(true);}}}>코드로 참여하기</button>
+        <button ref={joinBtnRef} style={BTN("#555","#fff")} onClick={handleJoinGroup}>코드로 참여하기</button>
       </div>
+      {tutorialStep===1&&<Tooltip anchor={newGroupAnchor} text={TUTORIAL[1].text} sub={TUTORIAL[1].sub} onNext={()=>goStep(2)}/>}
+      {tutorialStep===2&&<Tooltip anchor={joinBtnAnchor} text={TUTORIAL[2].text} sub={TUTORIAL[2].sub} onNext={()=>goStep(3)}/>}
     </div>
   );
 
   // 카메라
-  if(cameraActive) return(
+  if(cameraActive)return(
     <div style={{position:"fixed",inset:0,background:"#000",zIndex:200,display:"flex",flexDirection:"column"}}>
       <video ref={videoRef} style={{flex:1,width:"100%",objectFit:"cover",filter:FILTERS[filterIdx].css(filterIntensity),transform:facingMode==="user"?"scaleX(-1)":"none"}} playsInline muted autoPlay/>
       <canvas ref={canvasRef} style={{display:"none"}}/>
@@ -324,27 +473,18 @@ function App(){
         <span style={{fontSize:120,fontWeight:900,color:"rgba(255,255,255,0.50)",fontFamily:JALNAN,lineHeight:1}}>{timeLeft}</span>
       </div>
       <div style={{position:"absolute",bottom:0,left:0,right:0,background:"rgba(0,0,0,0.75)"}}>
-        <div style={{display:"flex",overflowX:"auto",padding:"14px 16px 8px",gap:12,scrollbarWidth:"none"}}>
-          {FILTERS.map((f,i)=>(
-            <div key={i} onClick={()=>setFilterIdx(i)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,cursor:"pointer",flexShrink:0}}>
-              <div style={{width:54,height:54,borderRadius:12,border:filterIdx===i?"2.5px solid #fff":"2.5px solid transparent",overflow:"hidden"}}>
-                <div style={{width:"100%",height:"100%",background:"linear-gradient(135deg,#5a8,#38c,#f84)",filter:f.css(80),imageRendering:"crisp-edges"}}/>
-              </div>
-              <span style={{color:filterIdx===i?"#fff":"#999",fontSize:10,fontWeight:filterIdx===i?700:400,whiteSpace:"nowrap"}}>{f.name}</span>
-            </div>
-          ))}
+        <SwipeFilterRow filters={FILTERS} filterIdx={filterIdx}
+          setFilterIdx={(i)=>{setFilterIdx(i);if(tutorialStep===7)goStep(8);}}
+          filterRowRef={filterRowRef}/>
+        <div ref={intensityRowRef} style={{padding:"4px 20px 8px",display:"flex",alignItems:"center",gap:12}}>
+          <span style={{color:"#aaa",fontSize:12,whiteSpace:"nowrap"}}>강도</span>
+          <input type="range" min={0} max={100} value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))}
+            style={{flex:1,background:`linear-gradient(to right,#fff ${filterIntensity}%,rgba(255,255,255,0.3) ${filterIntensity}%)`,borderRadius:1,accentColor:"#fff"}}/>
+          <span style={{color:"#fff",fontSize:12,width:24,textAlign:"right"}}>{filterIntensity}</span>
         </div>
-        {filterIdx!==0&&(
-          <div style={{padding:"4px 20px 8px",display:"flex",alignItems:"center",gap:12}}>
-            <span style={{color:"#aaa",fontSize:12,whiteSpace:"nowrap"}}>강도</span>
-            <input type="range" min={0} max={100} value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))}
-              style={{flex:1,background:`linear-gradient(to right,#fff ${filterIntensity}%,rgba(255,255,255,0.3) ${filterIntensity}%)`,borderRadius:2}}/>
-            <span style={{color:"#fff",fontSize:12,width:24,textAlign:"right"}}>{filterIntensity}</span>
-          </div>
-        )}
         <div style={{display:"flex",alignItems:"center",paddingBottom:44,paddingTop:8}}>
           <div style={{flex:1}}/>
-          <button onClick={capturePhoto} style={{width:76,height:76,borderRadius:"50%",background:"rgba(255,255,255,0.88)",border:"4px solid #fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",boxShadow:"0 4px 20px rgba(0,0,0,0.3)"}}>
+          <button ref={shutterRef} onClick={capturePhoto} style={{width:76,height:76,borderRadius:"50%",background:"rgba(255,255,255,0.88)",border:"4px solid #fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",boxShadow:"0 4px 20px rgba(0,0,0,0.3)"}}>
             <div style={{width:58,height:58,borderRadius:"50%",background:"#fff",border:`3px solid ${AC}`}}/>
           </button>
           <div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center"}}>
@@ -353,11 +493,13 @@ function App(){
           </div>
         </div>
       </div>
+      {tutorialStep===7&&<Tooltip anchor={filterRowAnchor} text={TUTORIAL[7].text} onNext={()=>{}} noTap={true}/>}
+      {tutorialStep===8&&<Tooltip anchor={intensityRowAnchor} text={TUTORIAL[8].text} onNext={()=>goStep(9)}/>}
+      {tutorialStep===9&&<Tooltip anchor={shutterAnchor} text={TUTORIAL[9].text} sub={TUTORIAL[9].sub} onNext={()=>{}}/>}
     </div>
   );
 
-  // 업로드
-  if(uploading) return(
+  if(uploading)return(
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:200,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
       <div style={{color:"#fff",fontSize:18,fontWeight:700,marginBottom:12}}>사진 업로드 중...</div>
       <div style={{color:AC,fontSize:13}}>잠깐만 기다려주세요</div>
@@ -371,9 +513,13 @@ function App(){
     return(
       <div style={{minHeight:"100vh",background:BG,maxWidth:430,margin:"0 auto",color:TEXT}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"52px 16px 14px",background:CARD_BG,borderBottom:`1px solid ${BORDER}`}}>
-          <button style={{background:"none",border:"none",color:"#1a1a1a",fontSize:16,cursor:"pointer",fontWeight:700}} onClick={()=>setCalDetailDay(null)}>뒤로</button>
+          <button ref={calBackRef}
+            style={{background:"none",border:"none",color:TEXT,fontSize:16,cursor:"pointer",fontWeight:700,
+              ...(tutorialStep===15.5?{animation:"popupBob 1.4s ease-in-out infinite",display:"inline-block",padding:"6px 10px",borderRadius:10,background:CARD_BG,boxShadow:"0 4px 16px rgba(0,0,0,0.15)"}:{})
+            }}
+            onClick={()=>{setCalDetailDay(null);goStep(16);}}>뒤로</button>
           <span style={{fontWeight:800,fontSize:17,color:TEXT}}>{calDetailDay}{title&&` — ${title}`}</span>
-          <button style={{background:"none",border:`1.5px solid ${BORDER}`,color:"#1a1a1a",borderRadius:10,padding:"5px 12px",fontSize:13,cursor:"pointer",fontWeight:700}} onClick={()=>{setCalTitleInput(title);setCalEditModal(calDetailDay);}}>+</button>
+          <button ref={plusBtnRef} style={{background:"none",border:`1.5px solid ${BORDER}`,color:TEXT,borderRadius:10,padding:"5px 12px",fontSize:13,cursor:"pointer",fontWeight:700}} onClick={()=>{setCalTitleInput(title);setCalEditModal(calDetailDay);}}>+</button>
         </div>
         <div style={{padding:16}}>
           {dp.length===0
@@ -395,13 +541,13 @@ function App(){
             ))
           }
         </div>
+        {tutorialStep===15&&<Tooltip anchor={plusBtnAnchor} text={TUTORIAL[15].text} onNext={()=>goStep(15.5)}/>}
         {calEditModal&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 20px"}}>
             <div style={{background:CARD_BG,borderRadius:20,padding:24,width:"100%",maxWidth:300}}>
               <div style={{fontWeight:700,fontSize:16,marginBottom:12,color:TEXT}}>제목 수정</div>
               <input style={INP} maxLength={4} placeholder="4글자 이내로 입력해주세요" value={calTitleInput}
-                onChange={e=>{if(e.target.value.length<=4)setCalTitleInput(e.target.value);}}
-                onKeyDown={e=>{if(calTitleInput.length>=4&&!["Backspace","Delete","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();}}/>
+                onChange={e=>{if(e.target.value.length<=4)setCalTitleInput(e.target.value);}}/>
               <div style={{fontSize:11,color:SUB,marginBottom:12}}>{calTitleInput.length}/4</div>
               <div style={{display:"flex",gap:8}}>
                 <button style={{...BTN("#eee","#666"),flex:1}} onClick={()=>setCalEditModal(null)}>취소</button>
@@ -414,21 +560,20 @@ function App(){
     );
   }
 
+  // 메인
   return(
     <div style={{minHeight:"100vh",background:BG,color:TEXT,maxWidth:430,margin:"0 auto"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"52px 16px 14px",background:CARD_BG,borderBottom:`1px solid ${BORDER}`}}>
-        <span style={{fontWeight:900,fontSize:24,color:"#1a1a1a",letterSpacing:3,fontFamily:JALNAN}}>DAYCLIK!</span>
+        <span style={{fontWeight:900,fontSize:24,color:"#1a1a1a",letterSpacing:3,fontFamily:JALNAN,cursor:"default",userSelect:"none"}} onClick={tapLogo}>DAYCLIK!</span>
         <span style={{background:L,color:AC,padding:"4px 12px",borderRadius:20,fontSize:11,fontWeight:700}}>#{groupCode}</span>
       </div>
       <div style={{display:"flex",background:CARD_BG,borderBottom:`1px solid ${BORDER}`,position:"sticky",top:0,zIndex:10}}>
-        {MAIN_TABS.map((t,i)=>(
-          <button key={i} style={{flex:1,padding:"13px 4px",border:"none",background:"transparent",color:mainTab===i?AC:SUB,fontSize:13,cursor:"pointer",fontWeight:mainTab===i?700:500,borderBottom:mainTab===i?`2.5px solid ${AC}`:"none"}}
-            onClick={()=>{setMainTab(i);setSettingsPage(null);}}>{t}</button>
-        ))}
+        <button ref={tabChallengeRef} style={{flex:1,padding:"13px 4px",border:"none",background:"transparent",color:mainTab===0?AC:SUB,fontSize:13,cursor:"pointer",fontWeight:mainTab===0?700:500,borderBottom:mainTab===0?`2.5px solid ${AC}`:"none"}} onClick={()=>{setMainTab(0);setSettingsPage(null);}}>Challenge</button>
+        <button ref={tabCalendarRef}  style={{flex:1,padding:"13px 4px",border:"none",background:"transparent",color:mainTab===1?AC:SUB,fontSize:13,cursor:"pointer",fontWeight:mainTab===1?700:500,borderBottom:mainTab===1?`2.5px solid ${AC}`:"none"}} onClick={()=>{setMainTab(1);setSettingsPage(null);if(tutorialStep===12)goStep(13);}}>Calendar</button>
+        <button ref={tabSettingsRef}  style={{flex:1,padding:"13px 4px",border:"none",background:"transparent",color:mainTab===2?AC:SUB,fontSize:13,cursor:"pointer",fontWeight:mainTab===2?700:500,borderBottom:mainTab===2?`2.5px solid ${AC}`:"none"}} onClick={()=>{setMainTab(2);setSettingsPage(null);if(tutorialStep===16)goStep(17);}}>Settings</button>
       </div>
 
       <div style={{padding:"16px 16px 0"}}>
-
         {/* CHALLENGE */}
         {mainTab===0&&<>
           <div style={{background:PS,borderRadius:22,padding:"20px",marginBottom:14}}>
@@ -436,15 +581,20 @@ function App(){
             <div style={{fontSize:17,fontWeight:700,lineHeight:1.6,color:"#111",marginBottom:18}}>{cur}</div>
             {hasPhoto?<div style={{color:"#1a1a1a",fontWeight:700,fontSize:15}}>완료! 다음 챌린지를 기다려요</div>
               :expired?<div style={{color:"#e57373",fontWeight:700,fontSize:15}}>시간이 초과됐어요</div>
-              :<button style={{...BTN(AC,TC),borderRadius:16,padding:"14px",fontSize:16}} onClick={()=>{if(!hasPhoto){setStarted(true);setTimeLeft(60);setExpired(false);openCamera(facingMode);}}} >챌린지 시작하기</button>
+              :<button ref={startBtnRef}
+                  style={{
+                    ...BTN(AC,TC),borderRadius:16,padding:"14px",fontSize:16,
+                    ...(tutorialStep===6.5?{animation:"popupBob 1.4s ease-in-out infinite",display:"block",boxShadow:"0 4px 24px rgba(0,0,0,0.22)"}:{}),
+                  }}
+                  onClick={handleOpenCamera}>챌린지 시작하기</button>
             }
           </div>
           <div style={{background:PS,borderRadius:22,padding:"20px 20px 8px",marginBottom:20}}>
             <div style={{fontWeight:700,fontSize:13,color:"#555",marginBottom:12,letterSpacing:1,textTransform:"uppercase"}}>Today's Feed</div>
             {todayPhotos.length===0
               ?<div style={{textAlign:"center",color:"#aaa",padding:"24px 0 16px",fontSize:14}}>아직 사진이 없어요</div>
-              :todayPhotos.map(p=>(
-                <div key={p.id} style={{background:CARD_BG,borderRadius:18,overflow:"hidden",marginBottom:12,border:`1px solid ${BORDER}`}}>
+              :todayPhotos.map((p,pi)=>(
+                <div key={p.id} ref={pi===0?feedPhotoRef:null} style={{background:CARD_BG,borderRadius:18,overflow:"hidden",marginBottom:12,border:`1px solid ${BORDER}`}}>
                   <div style={{padding:"12px 14px 8px",display:"flex",alignItems:"center",gap:10}}>
                     <div style={{width:32,height:32,borderRadius:8,background:L,overflow:"hidden",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
                       {p.profileImg?<img src={p.profileImg} style={{width:"100%",height:"100%",objectFit:"cover"}} alt=""/>:<span style={{color:AC,fontSize:14,fontWeight:700}}>{p.user?.[0]}</span>}
@@ -454,12 +604,16 @@ function App(){
                   <img src={p.url} alt="" style={{width:"100%",objectFit:"cover",maxHeight:340}}/>
                   <div style={{padding:"10px 14px 14px"}}>
                     {(p.comments||[]).map((c,ci)=><div key={ci} style={{fontSize:13,color:SUB,marginBottom:6}}><b style={{color:AC}}>{c.user}</b>  {c.text}</div>)}
-                    <CommentRow value={commentInputs[p.id]||""} onChange={e=>setCommentInputs(pr=>({...pr,[p.id]:e.target.value}))} onSend={()=>addComment(p.id,commentInputs[p.id]||"")}/>
+                    <div ref={pi===0?commentAreaRef:null}>
+                      <CommentRow value={commentInputs[p.id]||""} onChange={e=>setCommentInputs(pr=>({...pr,[p.id]:e.target.value}))} onSend={()=>addComment(p.id,commentInputs[p.id]||"")}/>
+                    </div>
                   </div>
                 </div>
               ))
             }
           </div>
+          {tutorialStep===10&&<Tooltip anchor={feedPhotoAnchor} text={TUTORIAL[10].text} onNext={()=>goStep(11)}/>}
+          {tutorialStep===11&&<Tooltip anchor={commentAreaAnchor} text={TUTORIAL[11].text} sub={TUTORIAL[11].sub} onNext={()=>goStep(12)}/>}
         </>}
 
         {/* CALENDAR */}
@@ -469,15 +623,16 @@ function App(){
             <span style={{fontWeight:800,fontSize:18,color:TEXT}}>{calDate.getFullYear()}.{String(calDate.getMonth()+1).padStart(2,'0')}</span>
             <button style={{background:"none",border:`1.5px solid ${BORDER}`,color:"#1a1a1a",fontSize:20,cursor:"pointer",padding:"4px 14px",borderRadius:12}} onClick={()=>setCalDate(d=>new Date(d.getFullYear(),d.getMonth()+1,1))}>›</button>
           </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3,marginBottom:8}}>
+          <div ref={calGridRef} style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3,marginBottom:8}}>
             {CAL_DAYS.map((d,i)=><div key={i} style={{textAlign:"center",fontSize:9,color:SUB,padding:"4px 0",fontWeight:600}}>{d}</div>)}
             {Array(getFD(calDate.getFullYear(),calDate.getMonth())).fill(null).map((_,i)=><div key={"e"+i}/>)}
             {Array(getDIM(calDate.getFullYear(),calDate.getMonth())).fill(null).map((_,i)=>{
               const day=i+1,dk=getDateKey(new Date(calDate.getFullYear(),calDate.getMonth(),day));
               const dp=fsPhotos.filter(p=>p.dateKey===dk),isToday=dk===today,title=calTitles[dk]||"",hasTitle=!!title,hasP=dp.length>0;
               return(
-                <div key={day} style={{minHeight:72,background:hasP?L:CARD_BG,borderRadius:10,padding:4,border:`1.5px solid ${isToday?AC:BORDER}`,overflow:"hidden",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center"}}
-                  onClick={()=>{if(hasP||hasTitle)setCalDetailDay(dk);else{setCalTitleInput("");setCalTitleModal(dk);}}}>
+                <div key={day} ref={isToday?todayCellRef:null}
+                  style={{minHeight:72,background:hasP?L:CARD_BG,borderRadius:10,padding:4,border:`1.5px solid ${isToday?AC:BORDER}`,overflow:"hidden",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center"}}
+                  onClick={()=>{if(hasP||hasTitle)handleOpenCalDetail(dk);else{setCalTitleInput("");setCalTitleModal(dk);}}}>
                   <div style={{fontSize:10,color:SUB,alignSelf:"flex-start",marginBottom:2}}>{day}</div>
                   {hasP&&<img src={dp[0].url} alt="" style={{width:"100%",borderRadius:6,objectFit:"cover",height:32}}/>}
                   {hasTitle&&<div style={{fontSize:9,fontWeight:700,color:AC,textAlign:"center",whiteSpace:"nowrap",overflow:"hidden",maxWidth:"100%",padding:"2px",marginTop:hasP?2:0}}>{title}</div>}
@@ -486,14 +641,15 @@ function App(){
               );
             })}
           </div>
+          {tutorialStep===13&&<Tooltip anchor={calGridAnchor} text={TUTORIAL[13].text} onNext={()=>goStep(14)}/>}
+          {tutorialStep===14&&<Tooltip anchor={todayCellAnchor} text={TUTORIAL[14].text} onNext={()=>{const dk=getDateKey();handleOpenCalDetail(dk);}}/>}
           {calTitleModal&&(
             <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.4)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 20px"}}>
               <div style={{background:CARD_BG,borderRadius:20,padding:24,width:"100%",maxWidth:300}}>
                 <div style={{fontWeight:700,fontSize:16,marginBottom:4,color:TEXT}}>날짜 제목 추가</div>
                 <div style={{fontSize:12,color:SUB,marginBottom:14}}>{calTitleModal}</div>
                 <input style={INP} maxLength={4} placeholder="4글자 이내로 입력해주세요" value={calTitleInput}
-                  onChange={e=>{if(e.target.value.length<=4)setCalTitleInput(e.target.value);}}
-                  onKeyDown={e=>{if(calTitleInput.length>=4&&!["Backspace","Delete","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();}}/>
+                  onChange={e=>{if(e.target.value.length<=4)setCalTitleInput(e.target.value);}}/>
                 <div style={{fontSize:11,color:SUB,marginBottom:12}}>{calTitleInput.length}/4</div>
                 <div style={{display:"flex",gap:8}}>
                   <button style={{...BTN("#eee","#666"),flex:1}} onClick={()=>setCalTitleModal(null)}>취소</button>
@@ -507,7 +663,7 @@ function App(){
         {/* SETTINGS */}
         {mainTab===2&&<>
           {settingsPage===null&&(
-            <div style={{background:CARD_BG,borderRadius:20,overflow:"hidden",border:`1px solid ${BORDER}`}}>
+            <div ref={settingsListRef} style={{background:CARD_BG,borderRadius:20,overflow:"hidden",border:`1px solid ${BORDER}`}}>
               {["프로필","친구 목록","챌린지 설정","테마 색상"].map((item,i,arr)=>(
                 <button key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",width:"100%",padding:"18px 20px",border:"none",background:"transparent",borderBottom:i<arr.length-1?`1px solid ${BORDER}`:"none",cursor:"pointer",fontSize:15,color:TEXT,fontWeight:500,textAlign:"left"}}
                   onClick={()=>setSettingsPage(i)}><span>{item}</span><span style={{color:"#ccc",fontSize:18}}>›</span></button>
@@ -602,9 +758,38 @@ function App(){
               </div>
             </div>
           )}
+          {tutorialStep===17&&settingsPage===null&&<Tooltip anchor={settingsListAnchor} text={TUTORIAL[17].text} onNext={()=>goStep(18)}/>}
         </>}
       </div>
       <div style={{height:34,background:BG}}/>
+
+      {tutorialStep===3 &&mainTab===0&&<Tooltip anchor={tabChallengeAnchor} text={TUTORIAL[3].text} onNext={()=>goStep(4)}/>}
+      {tutorialStep===4 &&mainTab===0&&<Tooltip anchor={tabCalendarAnchor}  text={TUTORIAL[4].text} onNext={()=>goStep(5)}/>}
+      {tutorialStep===5 &&mainTab===0&&<Tooltip anchor={tabSettingsAnchor}  text={TUTORIAL[5].text} onNext={()=>goStep(6)}/>}
+      {tutorialStep===6 &&mainTab===0&&<Tooltip anchor={startBtnAnchor}     text={TUTORIAL[6].text} sub={TUTORIAL[6].sub} onNext={()=>goStep(6.5)}/>}
+      {tutorialStep===12&&mainTab===0&&<Tooltip anchor={tabCalendarAnchor}  text={TUTORIAL[12].text} onNext={()=>{setMainTab(1);goStep(13);}}/>}
+      {tutorialStep===16&&(mainTab===1||mainTab===2)&&<Tooltip anchor={tabSettingsAnchor} text={TUTORIAL[16].text} onNext={()=>{setMainTab(2);goStep(17);}}/>}
+      {tutorialStep===18&&<Tooltip anchor={null} text={TUTORIAL[18].text} onNext={()=>{goStep(-1);saveCache("tutorialDone",true);}} center={true}/>}
+
+      {/* 🥚 이스터에그 */}
+      {eggOpen&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:99999,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 32px"}} onClick={()=>setEggOpen(false)}>
+          <div style={{background:"#fff",borderRadius:28,padding:"32px 28px",width:"100%",maxWidth:320,textAlign:"center",boxShadow:"0 8px 40px rgba(0,0,0,0.18)"}} onClick={e=>e.stopPropagation()}>
+            <div style={{fontSize:44,marginBottom:10}}>💩</div>
+            <div style={{fontWeight:900,fontSize:18,color:"#1a1a1a",marginBottom:8,fontFamily:JALNAN}}>DAYCLIK! 비밀노트</div>
+            <div style={{fontSize:13,color:"#555",lineHeight:1.8,marginBottom:6}}>
+              이 서비스를 기획한 사람:<br/>
+              <span style={{fontWeight:800,color:"#e57373",fontSize:15}}>윤원 (PM) = 💩</span>
+            </div>
+            <div style={{fontSize:12,color:"#aaa",marginBottom:20,lineHeight:1.7}}>
+              이 이스터에그를 심은 사람:<br/>
+              <span style={{fontWeight:700,color:"#888"}}>유진 (보조 PM) 😇</span><br/>
+              <span style={{fontSize:10,color:"#ccc"}}>...클로드한테 시켰음</span>
+            </div>
+            <button style={{width:"100%",padding:"12px",borderRadius:14,border:"none",background:"#1a1a1a",color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}} onClick={()=>setEggOpen(false)}>ㅋㅋ 알겠어</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
