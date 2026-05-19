@@ -123,9 +123,9 @@ function getDateKey(d=new Date()){return`${d.getFullYear()}-${String(d.getMonth(
 function pickChallenge(chs,hk){let h=0;for(let c of hk)h=(h*31+c.charCodeAt(0))%chs.length;return chs[Math.abs(h)%chs.length];}
 function getDIM(y,m){return new Date(y,m+1,0).getDate();}
 function getFD(y,m){return new Date(y,m,1).getDay();}
-// 어드민: 캐시 없이 매번 새로 시작
-function saveCache(k,v){}
-function loadCache(k,def){return def;}
+// 어드민: 캐시 없음 (tutorialDone만 세션 동안 유지)
+function saveCache(k,v){if(k==="tutorialDone")try{sessionStorage.setItem("dayclik_tutorialDone",JSON.stringify(v));}catch{}}
+function loadCache(k,def){if(k==="tutorialDone"){try{const v=sessionStorage.getItem("dayclik_tutorialDone");return v?JSON.parse(v):def;}catch{return def;}}return def;}
 
 // useAnchor: ref 요소 좌표 추적
 function useAnchor(ref){
@@ -309,7 +309,10 @@ function App(){
   const [calTitleModal,setCalTitleModal]=useState(null);
   const [calDetailDay,setCalDetailDay]=useState(null);
   const [calEditModal,setCalEditModal]=useState(null);
-  const [tutorialStep,setTutorialStep]=useState(0); // 어드민: 항상 0에서 시작
+  const [tutorialStep,setTutorialStep]=useState(()=>{
+    if(loadCache("tutorialDone",false))return -1; // 이번 세션에 이미 봤으면 스킵
+    return 0;
+  });
   const [eggCount,setEggCount]=useState(0);
   const [eggOpen,setEggOpen]=useState(false);
 
