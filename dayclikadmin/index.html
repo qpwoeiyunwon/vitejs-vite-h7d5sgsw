@@ -419,13 +419,16 @@ function App(){
     const ctx=canvas.getContext("2d");
     // 전면 카메라 좌우 반전
     if(facingMode==="user"){ctx.translate(W,0);ctx.scale(-1,1);}
-    // 필터: canvas filter API (대부분 모바일 지원)
-    const filterStr=FILTERS[filterIdx].css(filterIntensity);
-    if(filterStr&&filterStr!=="none"){ctx.filter=filterStr;}
     ctx.drawImage(video,0,0,W,H);
-    ctx.filter="none";
-    // 전면카메라 반전 리셋
     if(facingMode==="user"){ctx.setTransform(1,0,0,1,0,0);}
+    // 필터: img 태그에 CSS filter 씌워서 다시 canvas에 그리기
+    const filterStr=FILTERS[filterIdx].css(filterIntensity);
+    if(filterStr&&filterStr!=="none"){
+      ctx.save();
+      ctx.filter=filterStr;
+      ctx.drawImage(video,0,0,W,H);
+      ctx.restore();
+    }
     const dataUrl=canvas.toDataURL("image/jpeg",0.85);
     stopCamera();setUploading(true);
     try{
